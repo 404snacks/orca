@@ -177,17 +177,23 @@ export function sharedOpenCodeSwitchResult(
   if (!continueEnabled || (provider === 'opencode' && !isSharedOpenCodeAccount(destination))) {
     return undefined
   }
-  const ok = cuts.filter(
-    (c) =>
-      !c.subject &&
-      (provider === 'devin'
-        ? isSharedDevinAccountHome(c.home)
-        : isSharedOpenCodeAccountHome(c.home) &&
+  const ok = cuts.filter((c) => {
+    if (c.subject) {
+      return (
+        provider === 'opencode' &&
+        c.subject.resumes === true &&
+        (!modelIntegration('opencode', c.subject.model) ||
+          destination.integrations.includes(modelIntegration('opencode', c.subject.model)!))
+      )
+    }
+    return provider === 'devin'
+      ? isSharedDevinAccountHome(c.home)
+      : isSharedOpenCodeAccountHome(c.home) &&
           (!modelIntegration('opencode', c.record?.options?.model) ||
             destination.integrations.includes(
               modelIntegration('opencode', c.record?.options?.model)!
-            )))
-  )
+            ))
+  })
   if (ok.length === 0) {
     return undefined
   }

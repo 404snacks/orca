@@ -36,11 +36,11 @@ export function applyManagedDataAccountEnvironment(
   if (!provider) {
     return null
   }
-  const { env: selected, accountId } = resolveManagedAccountLaunch(
-    service,
-    provider,
-    requestedAccountId
-  )
+  const {
+    env: selected,
+    accountId,
+    shared
+  } = resolveManagedAccountLaunch(service, provider, requestedAccountId)
   if (!selected.XDG_DATA_HOME) {
     if (provider === 'opencode' && requestedAccountId === SYSTEM_DATA_ACCOUNT_RESUME_ID) {
       environment.ORCA_DATA_ACCOUNT_PROVIDER = provider
@@ -67,12 +67,13 @@ export function applyManagedDataAccountEnvironment(
       environment.APPDATA = selected.XDG_DATA_HOME
     }
   }
-  return { provider, accountId }
+  return { provider, accountId, ...(shared ? { shared: true } : {}) }
 }
 
 export type ManagedDataLaunchProfile = {
   provider: ManagedDataAccountProvider
   accountId: string | null
+  shared?: boolean
 }
 
 type LaunchAccountService = Pick<ManagedDataAccountService, 'environmentForAccount' | 'list'>
@@ -90,7 +91,7 @@ function resolveManagedAccountLaunch(
   service: LaunchAccountService,
   provider: ManagedDataAccountProvider,
   requestedAccountId: string | undefined
-): { env: Record<string, string>; accountId: string | null } {
+): { env: Record<string, string>; accountId: string | null; shared?: boolean } {
   if (requestedAccountId === SYSTEM_DATA_ACCOUNT_RESUME_ID) {
     return { env: {}, accountId: null }
   }
@@ -101,7 +102,11 @@ function resolveManagedAccountLaunch(
       const name = provider === 'devin' ? 'Devin' : 'OpenCode'
       throw new Error(`Select a saved ${name} account to resume this shared conversation.`)
     }
-    return { env: service.environmentForAccount(provider, active.id, state), accountId: active.id }
+    return {
+      env: service.environmentForAccount(provider, active.id, state),
+      accountId: active.id,
+      shared: true
+    }
   }
   if (requestedAccountId) {
     try {
@@ -114,7 +119,12 @@ function resolveManagedAccountLaunch(
     }
   }
   const accountId = state.activeAccountId
+  const active = accountId ? state.accounts.find((a) => a.id === accountId) : undefined
   return accountId
-    ? { env: service.environmentForAccount(provider, accountId, state), accountId }
+    ? {
+        env: service.environmentForAccount(provider, accountId, state),
+        accountId,
+        shared: provider === 'opencode' ? isSharedOpenCodeAccount(active) : true
+      }
     : { env: {}, accountId: null }
 }
